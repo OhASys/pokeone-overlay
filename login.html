@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PokeOne Overlay - Login</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      padding: 20px;
+    }
+    
+    .login-container {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 350px;
+    }
+    
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 24px;
+    }
+    
+    .subtitle {
+      text-align: center;
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+    
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 15px;
+      border: 2px solid #ddd;
+      border-radius: 5px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+    
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    
+    button {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    
+    button:hover {
+      transform: translateY(-2px);
+    }
+    
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    
+    .error {
+      color: #e74c3c;
+      text-align: center;
+      margin-top: 15px;
+      font-size: 14px;
+      display: none;
+    }
+    
+    .success {
+      color: #27ae60;
+      text-align: center;
+      margin-top: 15px;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h1>🎮 PokeOne Overlay</h1>
+    <p class="subtitle">Login to access your daily tasks</p>
+    
+    <input type="email" id="email" placeholder="Email" />
+    <input type="password" id="password" placeholder="Password" />
+    <button id="loginBtn" onclick="handleLogin()">Login</button>
+    
+    <div class="error" id="error"></div>
+    <div class="success" id="success"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+    
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHF2nRYtbRdzUZCeKP_zDMeh6JTTKbaa0",
+      authDomain: "pokeone-daily-tracker.firebaseapp.com",
+      projectId: "pokeone-daily-tracker",
+      storageBucket: "pokeone-daily-tracker.firebasestorage.app",
+      messagingSenderId: "3967826990",
+      appId: "1:3967826990:web:1a2b8faeb8b43e0c73b3bf"
+    };
+    
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    
+    setPersistence(auth, browserLocalPersistence);
+    
+    window.handleLogin = async function() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('error');
+      const successEl = document.getElementById('success');
+      const loginBtn = document.getElementById('loginBtn');
+      
+      errorEl.style.display = 'none';
+      successEl.style.display = 'none';
+      
+      if (!email || !password) {
+        errorEl.textContent = 'Please enter email and password';
+        errorEl.style.display = 'block';
+        return;
+      }
+      
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Logging in...';
+      
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        successEl.textContent = 'Login successful! Starting overlay...';
+        successEl.style.display = 'block';
+        
+        // Store user ID for overlay
+        localStorage.setItem('userId', auth.currentUser.uid);
+        
+        // Notify main process
+        const { ipcRenderer } = require('electron');
+        setTimeout(() => {
+          ipcRenderer.send('login-success');
+        }, 1000);
+        
+      } catch (error) {
+        errorEl.textContent = 'Login failed: ' + error.message;
+        errorEl.style.display = 'block';
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login';
+      }
+    };
+    
+    // Check if already logged in
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        localStorage.setItem('userId', user.uid);
+        const { ipcRenderer } = require('electron');
+        document.getElementById('success').textContent = 'Already logged in! Starting overlay...';
+        document.getElementById('success').style.display = 'block';
+        setTimeout(() => {
+          ipcRenderer.send('login-success');
+        }, 1000);
+      }
+    });
+  </script>
+</body>
+</html>

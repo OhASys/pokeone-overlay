@@ -1,0 +1,42 @@
+{
+  "name": "pokeone-overlay",
+  "version": "1.0.1",
+  "description": "PokeOne Daily Task Tracker Overlay",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ohASys/pokeone-overlay.git"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "author": "Your Name",
+  "license": "MIT",
+  "build": {
+    "appId": "com.pokeone.overlay",
+    "productName": "PokeOne Overlay",
+    "buildDependenciesFromSource": false,
+    "win": {
+      "target": "nsis",
+      "publish": ["github"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "OhASys",
+      "repo": "pokeone-overlay"
+    }
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "active-win": "^8.2.1",
+    "firebase": "^12.7.0"
+  }
+}

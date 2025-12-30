@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PokeOne Overlay</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: Arial, sans-serif;
+      background: transparent;
+      color: white;
+      padding: 10px;
+      overflow-y: auto;
+      height: 100vh;
+      -webkit-app-region: drag;
+    }
+    
+    .header {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.9), rgba(118, 75, 162, 0.9));
+      padding: 8px 12px;
+      border-radius: 6px 6px 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      -webkit-app-region: drag;
+    }
+    
+    .header h2 {
+      font-size: 14px;
+      margin: 0;
+    }
+    
+    .header-buttons {
+      display: flex;
+      gap: 5px;
+      -webkit-app-region: no-drag;
+    }
+    
+    .header-buttons button {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      width: 25px;
+      height: 25px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+    
+    .header-buttons button:hover {
+      background: rgba(255,255,255,0.3);
+    }
+    
+    .task-list {
+      background: rgba(30, 30, 40, 0.85);
+      border-radius: 0 0 8px 8px;
+      padding: 10px;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      -webkit-app-region: no-drag;
+    }
+    
+    .task-item {
+      background: rgba(50, 50, 60, 0.3);
+      padding: 10px;
+      margin-bottom: 6px;
+      border-radius: 6px;
+      border-left: 3px solid #667eea;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+    }
+npm install electron-updater
+    
+    .task-item.completed {
+      opacity: 0.5;
+      border-left-color: #27ae60;
+      background: rgba(39, 174, 96, 0.3);
+    }
+    
+    .task-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    
+    .task-name {
+      flex: 1;
+      font-size: 12px;
+    }
+    
+    .task-item.completed .task-name {
+      text-decoration: line-through;
+    }
+    
+    .counter {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(0,0,0,0.4);
+      padding: 3px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    
+    .counter button {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: white;
+      width: 20px;
+      height: 20px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    
+    .counter button:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    
+    .counter span {
+      min-width: 40px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 11px;
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+    
+    .minimized .task-list {
+      display: none;
+    }
+    
+    .minimized .header {
+      margin-bottom: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    
+    .minimized .header h2 {
+      font-size: 13px;
+    }
+    
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: rgba(0,0,0,0.3);
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: rgba(102, 126, 234, 0.5);
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(102, 126, 234, 0.7);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2>📋 My Tasks</h2>
+    <div class="header-buttons">
+      <button onclick="toggleMinimize()" title="Minimize">−</button>
+    </div>
+  </div>
+  
+  <div class="task-list">
+    <div class="loading" id="loading">Loading tasks...</div>
+    <div id="tasks"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+    import { getFirestore, collection, doc, getDoc, onSnapshot, setDoc, query, where } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+    
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHF2nRYtbRdzUZCeKP_zDMeh6JTTKbaa0",
+      authDomain: "pokeone-daily-tracker.firebaseapp.com",
+      projectId: "pokeone-daily-tracker",
+      storageBucket: "pokeone-daily-tracker.firebasestorage.app",
+      messagingSenderId: "3967826990",
+      appId: "1:3967826990:web:1a2b8faeb8b43e0c73b3bf"
+    };
+    
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    
+    let state = {
+      userId: localStorage.getItem('userId'),
+      userTasks: [],
+      allTasks: [],
+      completedTasks: {},
+      taskCounters: {},
+      isMinimized: false
+    };
+    
+    function getGameDay() {
+      const now = new Date();
+      const resetHourUTC = 10;
+      const utc = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate(),
+        now.getUTCHours(),
+        now.getUTCMinutes()
+      ));
+      if (utc.getUTCHours() < resetHourUTC) {
+        utc.setUTCDate(utc.getUTCDate() - 1);
+      }
+      return utc.toISOString().split("T")[0];
+    }
+    
+    async function loadData() {
+      if (!state.userId) {
+        document.getElementById('loading').textContent = 'Error: Not logged in';
+        return;
+      }
+      
+      try {
+        // Load user info and tasks
+        const userDoc = await getDoc(doc(db, 'users', state.userId));
+        if (userDoc.exists()) {
+          state.userTasks = userDoc.data().tasks || [];
+        }
+        
+        // Listen to all tasks
+        const tasksQuery = query(collection(db, 'tasks'), where('active', '==', true));
+        onSnapshot(tasksQuery, (snapshot) => {
+          state.allTasks = [];
+          snapshot.forEach((doc) => {
+            state.allTasks.push({ id: doc.id, ...doc.data() });
+          });
+          render();
+        });
+        
+        // Listen to daily completion
+        const gameDay = getGameDay();
+        onSnapshot(doc(db, 'userDaily', `${state.userId}_${gameDay}`), (doc) => {
+          if (doc.exists()) {
+            state.completedTasks = doc.data().completed || {};
+            state.taskCounters = doc.data().counters || {};
+          } else {
+            state.completedTasks = {};
+            state.taskCounters = {};
+          }
+          render();
+        });
+        
+      } catch (error) {
+        console.error('Error loading data:', error);
+        document.getElementById('loading').textContent = 'Error loading data';
+      }
+    }
+    
+    async function toggleTask(taskId) {
+      const task = state.allTasks.find(t => t.id === taskId);
+      
+      if (state.completedTasks[taskId]) {
+        delete state.completedTasks[taskId];
+        if (task && task.counterTarget) {
+          state.taskCounters[taskId] = 0;
+        }
+      } else {
+        state.completedTasks[taskId] = true;
+        if (task && task.counterTarget) {
+          state.taskCounters[taskId] = task.counterTarget;
+        }
+      }
+      
+      await saveData();
+      render();
+    }
+    
+    async function incrementCounter(taskId) {
+      const task = state.allTasks.find(t => t.id === taskId);
+      if (!task || !task.counterTarget) return;
+      
+      const currentCount = state.taskCounters[taskId] || 0;
+      const newCount = Math.min(currentCount + 1, task.counterTarget);
+      state.taskCounters[taskId] = newCount;
+      
+      if (newCount >= task.counterTarget) {
+        state.completedTasks[taskId] = true;
+      }
+      
+      await saveData();
+      render();
+    }
+    
+    async function decrementCounter(taskId) {
+      const currentCount = state.taskCounters[taskId] || 0;
+      const newCount = Math.max(currentCount - 1, 0);
+      state.taskCounters[taskId] = newCount;
+      
+      if (state.completedTasks[taskId]) {
+        delete state.completedTasks[taskId];
+      }
+      
+      await saveData();
+      render();
+    }
+    
+    async function saveData() {
+      const gameDay = getGameDay();
+      
+      const cleanCompleted = {};
+      Object.keys(state.completedTasks).forEach(key => {
+        if (state.completedTasks[key] === true) {
+          cleanCompleted[key] = true;
+        }
+      });
+      
+      const cleanCounters = {};
+      Object.keys(state.taskCounters).forEach(key => {
+        cleanCounters[key] = state.taskCounters[key] || 0;
+      });
+      
+      await setDoc(doc(db, 'userDaily', `${state.userId}_${gameDay}`), {
+        uid: state.userId,
+        gameDay: gameDay,
+        completed: cleanCompleted,
+        counters: cleanCounters
+      });
+    }
+    
+    function render() {
+      const tasksContainer = document.getElementById('tasks');
+      const loadingEl = document.getElementById('loading');
+      
+      if (state.allTasks.length === 0 || state.userTasks.length === 0) {
+        loadingEl.style.display = 'block';
+        tasksContainer.innerHTML = '';
+        return;
+      }
+      
+      loadingEl.style.display = 'none';
+      
+      const sortedTasks = [...state.userTasks].sort((a, b) => {
+        const aCompleted = state.completedTasks[a];
+        const bCompleted = state.completedTasks[b];
+        if (aCompleted === bCompleted) return 0;
+        return aCompleted ? 1 : -1;
+      });
+      
+      tasksContainer.innerHTML = sortedTasks.map(taskId => {
+        const task = state.allTasks.find(t => t.id === taskId);
+        if (!task) return '';
+        
+        const isCompleted = state.completedTasks[taskId];
+        const hasCounter = task.counterTarget && task.counterTarget > 0;
+        const currentCount = state.taskCounters[taskId] || 0;
+        
+        return `
+          <div class="task-item ${isCompleted ? 'completed' : ''}">
+            <input type="checkbox" ${isCompleted ? 'checked' : ''} onchange="toggleTask('${taskId}')" />
+            <span class="task-name">${task.name}</span>
+            ${hasCounter ? `
+              <div class="counter">
+                <button onclick="decrementCounter('${taskId}')">−</button>
+                <span>${currentCount}/${task.counterTarget}</span>
+                <button onclick="incrementCounter('${taskId}')">+</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+    
+    window.toggleTask = toggleTask;
+    window.incrementCounter = incrementCounter;
+    window.decrementCounter = decrementCounter;
+    
+    // Daily reset detection
+    let currentGameDay = getGameDay();
+    
+    setInterval(() => {
+      const newGameDay = getGameDay();
+      if (newGameDay !== currentGameDay) {
+        currentGameDay = newGameDay;
+        console.log('Daily reset detected in overlay! Reloading data...');
+        
+        // Reset completed tasks and counters
+        state.completedTasks = {};
+        state.taskCounters = {};
+        
+        // Reload data for new day
+        loadData();
+      }
+    }, 1000);
+    
+    window.toggleMinimize = function() {
+      const { ipcRenderer } = require('electron');
+      state.isMinimized = !state.isMinimized;
+      
+      const btn = document.querySelector('.header-buttons button');
+      
+      if (state.isMinimized) {
+        ipcRenderer.send('minimize-overlay');
+        document.body.classList.add('minimized');
+        btn.textContent = '+';
+        btn.title = 'Maximize';
+      } else {
+        ipcRenderer.send('maximize-overlay');
+        document.body.classList.remove('minimized');
+        btn.textContent = '−';
+        btn.title = 'Minimize';
+      }
+    };
+    
+    // Start loading data
+    loadData();
+  </script>
+</body>
+</html>
